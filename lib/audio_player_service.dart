@@ -476,9 +476,51 @@ class AudioPlayerService {
 
   Future<void> playFavorites() async {
     final favorites = favoritesSongs;
-    if (favorites.isNotEmpty) {
-      await loadPlaylist(favorites, startIndex: 0);
-      await play();
+    if (favorites.isEmpty) return;
+    
+    // Find the first favorite in the current playlist
+    final firstFavoriteIndex = _playlist.indexWhere((song) => song.isFavorite);
+    if (firstFavoriteIndex != -1) {
+      await playAtIndex(firstFavoriteIndex);
+    }
+  }
+
+  Future<void> restoreFullPlaylist() async {
+    try {
+      if (_originalPlaylist.isNotEmpty) {
+        final currentSongData = currentSong;
+        _playlist = List.from(_originalPlaylist);
+        
+        // Find current song in restored playlist
+        if (currentSongData != null) {
+          final newIndex = _playlist.indexWhere((song) => song.id == currentSongData.id);
+          if (newIndex != -1) {
+            _currentIndex = newIndex;
+          } else {
+            _currentIndex = 0;
+          }
+        }
+        
+        _playlistSubject.add(_playlist);
+        await _savePlaylistToStorage();
+      }
+    } catch (e) {
+      print('Error restoring full playlist: $e');
+    }
+  }
+
+  Future<void> playAll() async {
+    try {
+      // Make sure we have the full playlist
+      await restoreFullPlaylist();
+      
+      if (_playlist.isNotEmpty) {
+        _currentIndex = 0;
+        await _loadCurrentSong();
+        await play();
+      }
+    } catch (e) {
+      print('Error playing all: $e');
     }
   }
 
